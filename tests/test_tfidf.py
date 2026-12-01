@@ -9,6 +9,7 @@ from src.tfidf import (
     inverse_document_frequency,
     term_frequency,
     vectorize,
+    vectorize_sparse,
 )
 
 DOCUMENTS = [["chat", "dort"], ["chien", "court"], ["voiture", "roule", "vite"]]
@@ -67,3 +68,17 @@ def test_unknown_words_are_ignored_but_count_in_the_length():
 def test_no_words_gives_a_zero_vector():
     idf = inverse_document_frequency(DOCUMENTS)
     assert vectorize([], VOCABULARY, idf) == [0.0] * len(VOCABULARY)
+
+
+def test_sparse_vector_keeps_only_non_zero_weights():
+    idf = inverse_document_frequency(DOCUMENTS)
+    assert vectorize_sparse(DOCUMENTS[0], idf) == pytest.approx(
+        {"chat": 0.5 * RARE_IDF, "dort": 0.5 * RARE_IDF}
+    )
+
+
+def test_sparse_vector_ignores_unknown_words():
+    idf = inverse_document_frequency(DOCUMENTS)
+    assert vectorize_sparse(["chat", "licorne"], idf) == pytest.approx({"chat": 0.5 * RARE_IDF})
+    assert vectorize_sparse(["licorne"], idf) == {}
+    assert vectorize_sparse([], idf) == {}

@@ -34,3 +34,12 @@ def vectorize(
     """
     tf = term_frequency(tokens)
     return [tf.get(word, 0.0) * idf[word] for word in vocabulary]
+
+
+def vectorize_sparse(tokens: list[str], idf: dict[str, float]) -> dict[str, float]:
+    """Sparse TF-IDF vector: only the non-zero weights, as word -> weight.
+
+    Words without an idf (outside the vocabulary) are ignored.
+    """
+    tf = term_frequency(tokens)
+    return {word: value * idf[word] for word, value in tf.items() if word in idf}
