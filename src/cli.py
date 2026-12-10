@@ -6,8 +6,13 @@ Run: python -m src.cli FOLDER [--query TEXT] [-k 3] [--scoring bm25] [--stem]
 import argparse
 from pathlib import Path
 
+import psycopg
+
+from .embeddings import SentenceTransformerEmbedder
+from .hybrid import MODES, HybridSearch
 from .search_engine import SCORINGS, SearchEngine, SearchResult
 from .tokenizer import tokenize
+from .vector_store import VectorStore, database_url
 
 EXTENSIONS = (".txt", ".md")
 SNIPPET_LENGTH = 70
@@ -46,6 +51,16 @@ def show(results: list[SearchResult], paths: list[Path], folder: Path) -> None:
         print(f"   {snippet(result.text)}")
 
 
+def open_hybrid(engine: SearchEngine, texts: list[str]) -> HybridSearch:
+    """Fill the table with the texts and link it to the engine."""
+    connection = psycopg.connect(database_url(), connect_timeout=3, autocommit=True)
+    store = VectorStore(connection, SentenceTransformerEmbedder(), table="documents_cli")
+    store.create_table()
+    store.clear()
+    store.add(texts)
+    return HybridSearch(engine, store)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Index the folder, then answer one question or ask in a loop."""
     parser = argparse.ArgumentParser(
@@ -55,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-q", "--query", help="one question, then quit")
     parser.add_argument("-k", type=int, default=3, help="number of results (default 3)")
     parser.add_argument("--scoring", choices=SCORINGS, default="bm25", help="default bm25")
+    parser.add_argument("--mode", choices=MODES, default="bm25", help="default bm25")
     parser.add_argument("--stem", action="store_true", help="singular = plural")
     args = parser.parse_args(argv)
 
@@ -69,8 +85,14 @@ def main(argv: list[str] | None = None) -> int:
     engine = SearchEngine(texts, stemming=args.stem)
     print(f"{engine.document_count} files, {engine.vocabulary_size} words indexed.")
 
+    hybrid = None if args.mode == "bm25" else open_hybrid(engine, texts)
+
     def ask(query: str) -> None:
-        show(engine.search(query, k=args.k, scoring=args.scoring), paths, args.folder)
+        if hybrid is None:
+            results = engine.search(query, k=args.k, scoring=args.scoring)
+        else:
+            results = hybrid.search(query, k=args.k, mode=args.mode)
+        show(results, paths, args.folder)
 
     if args.query is not None:
         ask(args.query)

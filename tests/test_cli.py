@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.cli import load_folder, main, snippet
+from src.search_engine import SearchResult
 
 
 @pytest.fixture
@@ -62,3 +63,14 @@ def test_folder_without_text(tmp_path):
 def test_snippet():
     assert snippet("\n\n  # Title  \nbody") == "# Title"
     assert len(snippet("a" * 200)) == 70
+
+
+def test_mode_is_sent_to_hybrid_search(folder, capsys, monkeypatch):
+    class FakeHybrid:
+        def search(self, query, k, mode):
+            assert (query, k, mode) == ("toutou", 3, "vector")
+            return [SearchResult("Le chat", 0.5, 0)]
+
+    monkeypatch.setattr("src.cli.open_hybrid", lambda engine, texts: FakeHybrid())
+    assert main([str(folder), "-q", "toutou", "--mode", "vector"]) == 0
+    assert "chat.md" in capsys.readouterr().out

@@ -58,10 +58,11 @@ store.add(documents)
 HybridSearch(engine, store).search("toutou", k=3, mode="hybrid") 
 ```
 
-Command line (BM25 / TF-IDF only):
+Command line (`--mode vector` and `--mode hybrid` need the database):
 
 ```powershell
 python -m src.cli examples/corpus --query "cuire au four" --stem
+python -m src.cli examples/corpus --query "toutou" --mode hybrid
 ```
 
 ## Results
