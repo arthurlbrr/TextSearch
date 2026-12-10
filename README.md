@@ -53,6 +53,7 @@ engine.search("chien", k=3, scoring="bm25")
 
 store = VectorStore(psycopg.connect(database_url()), SentenceTransformerEmbedder())
 store.create_table()
+store.clear()
 store.add(documents)       
 HybridSearch(engine, store).search("toutou", k=3, mode="hybrid") 
 ```
